@@ -25,9 +25,9 @@
   },
   "appStoreId": "f09e2c791fbb4dd6a175e69b",
   "appStoreUrl": "https://apps.repebble.com/f09e2c791fbb4dd6a175e69b",
-  "appStoreVersion": "1.1.0",
-  "appStoreReleaseUrl": "https://appstore-api.repebble.com/api/assets/pbw/f09e2c791fbb4dd6a175e69b/1.1.0/4e38c8d8-edc0-4979-a101-f138a89a70c6.pbw",
+  "appStoreVersion": "1.2.0",
+  "appStoreReleaseUrl": "https://appstore-api.repebble.com/api/assets/pbw/f09e2c791fbb4dd6a175e69b/1.2.0/383662c9-9268-4088-b830-51867b5bd88a.pbw",
   "appStoreStatus": "published",
-  "releaseUrl": "https://github.com/G-Cyrille/t3-pebble/releases/tag/v1.1.0",
-  "releaseSha256": "b97c9be88cb306a14b9ea70ffe55101fbef832b26bbba16933911407d3bca5f7"
+  "releaseUrl": "https://github.com/G-Cyrille/t3-pebble/releases/tag/v1.2.0",
+  "releaseSha256": "65d3c7e991e9f70ecafacf8151162143162c3175574b3215cda979ecb808eb38"
 }
