@@ -171,6 +171,19 @@
     "online": "Online",
     "no": "Off",
     "waiting_for_you": "Waiting for you",
-    "cfg_clear_follow": "Clear followed thread"
+    "cfg_clear_follow": "Clear followed thread",
+    "day_unit": "d",
+    "short_needs_you": "Reply",
+    "short_state_working": "Running",
+    "short_state_finished": "Done",
+    "short_state_interrupted": "Stopped",
+    "short_state_cancelled": "Cancel",
+    "short_state_idle": "Idle",
+    "short_followed": "Tracked",
+    "short_no_follow": "None",
+    "short_waiting_for_you": "Reply",
+    "short_online": "Online",
+    "short_partial": "Partial",
+    "short_offline": "Offline"
   }
 }

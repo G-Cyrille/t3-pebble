@@ -171,6 +171,19 @@
     "online": "En ligne",
     "no": "Non",
     "waiting_for_you": "Attend ta réponse",
-    "cfg_clear_follow": "Effacer le suivi"
+    "cfg_clear_follow": "Effacer le suivi",
+    "day_unit": "j",
+    "short_needs_you": "À toi",
+    "short_state_working": "Actif",
+    "short_state_finished": "Fini",
+    "short_state_interrupted": "Arrêt",
+    "short_state_cancelled": "Annulé",
+    "short_state_idle": "Inactif",
+    "short_followed": "Suivi",
+    "short_no_follow": "Aucun",
+    "short_waiting_for_you": "À toi",
+    "short_online": "OK",
+    "short_partial": "Partiel",
+    "short_offline": "Hors co"
   }
 }

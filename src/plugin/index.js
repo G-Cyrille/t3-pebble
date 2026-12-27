@@ -32,8 +32,12 @@ async function* pages(call, method, args) {
     cursor = page.nextCursor;
   }
 }
-function label(text) {
-  return {shortText: {text: Array.from(text).slice(0, 7).join('')}, longText: {text}};
+function label(text, short) {
+  return {shortText: {text: short || Array.from(text).slice(0, 7).join('').trim() || ' '}, longText: {text}};
+}
+function state(key) {
+  const full = t(key);
+  return label(full, full.length > 7 ? t('short_' + key) : full);
 }
 function count(n, key, zeros) {
   if (!n && !zeros) return label(' ');
@@ -43,10 +47,12 @@ function elapsed(ms, estimate) {
   if (!Number.isFinite(ms)) return label(' ');
   const minutes = Math.max(0, Math.floor(ms / 60000));
   const short = minutes < 60 ? minutes + 'm' : Math.floor(minutes / 60) + 'h' + String(minutes % 60).padStart(2, '0');
-  return {...label((estimate ? '~' : '') + short), numericValue: {value: minutes, unit: 'min'}};
+  const prefix = estimate ? '~' : '';
+  const compact = minutes >= 1440 ? Math.floor(minutes / 1440) + t('day_unit') + Math.floor(minutes % 1440 / 60) + 'h' : short;
+  return {...label(prefix + short, prefix + compact), numericValue: {value: minutes, unit: 'min'}};
 }
 function flag(value, yes, no) {
-  return {...label(t(value ? yes : no)), boolean: {value}};
+  return {...state(value ? yes : no), boolean: {value}};
 }
 function empty() { return {waiting: 0, working: 0, failed: 0, oldest: Infinity}; }
 
@@ -126,7 +132,7 @@ async function projectName(call, environmentId, id) {
   return ' ';
 }
 async function followed(call, target) {
-  const properties = {name: label(t('followed')), project: label(' '), status: label(t('no_follow')),
+  const properties = {name: state('followed'), project: label(' '), status: state('no_follow'),
     waiting: label(' '), duration: label(' '), finished: label(' ')};
   if (target) {
     const {environmentId, threadId} = target;
@@ -139,9 +145,9 @@ async function followed(call, target) {
     const waiting = activity.needsInput(thread);
     const status = {completed: 'state_finished', failed: 'state_failed', interrupted: 'state_interrupted',
       cancelled: 'state_cancelled', rolled_back: 'state_cancelled'};
-    properties.name = label(thread.title || t('followed'));
+    properties.name = thread.title ? label(thread.title) : state('followed');
     properties.project = label(await projectName(call, environmentId, thread.projectId));
-    properties.status = label(t(waiting ? 'needs_you' : activity.working(thread) ? 'state_working' : status[thread.status] || 'state_idle'));
+    properties.status = state(waiting ? 'needs_you' : activity.working(thread) ? 'state_working' : status[thread.status] || 'state_idle');
     properties.waiting = flag(waiting, 'waiting_for_you', 'no');
     if (run && (!thread.latestRunId || thread.latestRunId === run.runId)) {
       const end = Date.parse(run.completedAt);

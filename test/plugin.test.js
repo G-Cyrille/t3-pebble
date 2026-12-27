@@ -129,3 +129,13 @@ test('followed thread detects pending input, rejects stale run times and drops a
   assert.equal((await read('followed', (name, args, data) => {delete data.followed; return task;}, {followed})).error, 'PLUGIN_UNAVAILABLE');
   assert.equal((await read('followed', null)).calls.length, 0);
 });
+
+test('French compact labels and multi-day waits fit the small complication', async () => {
+  const {instances} = await read('summary', summary([], () => ({threads: [
+    {threadId: 'old', status: 'waiting', updatedAt: ago(50 * 1440 + 80)}
+  ]})), {preferences: {language: 'fr'}});
+  const p = instances[0].properties;
+  assert.equal(p.oldest.shortText.text, '~50j1h');
+  assert.equal(p.online.shortText.text, 'OK');
+  assert.equal(p.online.longText.text, 'En ligne');
+});
