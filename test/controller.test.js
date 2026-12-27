@@ -366,3 +366,39 @@ test('marquer non lu reste disponible en lecture seule sans changer les droits T
   const result = await invoke(c, 'organize', target, 7);
   assert.equal(result[0].Action, 1); assert.match(result[1].Subtitle, /Done/);
 });
+
+test('opening prioritizes human requests once, and read-only tracking can be replaced and cleared locally', () => {
+  const threads = [
+    {threadId: 'child', status: 'waiting', blockedOnThreadWait: true},
+    {threadId: 'human', status: 'running', waitingForInput: true},
+    {threadId: 'later', status: 'waiting', snoozed: true}
+  ].map(item => ({...item, updatedAt: '2026-01-01', title: item.threadId}));
+  const {controller: c, sent, store} = setup((name, args, cb) => {
+    if (name === 't3_environment_read') return cb(null, {environmentId: 'home', label: 'Home'});
+    if (name === 't3_environment_links') return cb(null, {links: []});
+    cb(null, {threads});
+  });
+  c.client.access = 'read-only';
+  c.handle({Command: 1, Request: 1, Action: 5, Category: 0});
+  assert.equal(sent[0].Category, 1);
+  assert.equal(sent[1].Title, 'human');
+  c.handle({Command: 1, Request: 2, Action: 0, Category: 0});
+  assert.equal(c.category, 0);
+  threads[1].waitingForInput = false;
+  c.handle({Command: 1, Request: 3, Action: 5, Category: 0});
+  assert.equal(c.category, 0);
+  c.handle({Command: 1, Request: 4, Category: 1});
+  c.client.tool = () => assert.fail('follow must stay local');
+  const [a, b] = c.rows;
+  const change = (route, action) => {
+    sent.length = 0;
+    c.handle({Command: 6, Request: 5, Action: action, Route: route});
+    return sent[0].Followed;
+  };
+  assert.equal(change(a.route, 8), a.route);
+  assert.equal(change(b.route, 8), b.route);
+  assert.equal(change(a.route, 9), b.route);
+  assert.equal(JSON.parse(store.getItem('t3.followed')).threadId, b.threadId);
+  assert.equal(change(b.route, 9), '');
+  assert.equal(store.getItem('t3.followed'), null);
+});

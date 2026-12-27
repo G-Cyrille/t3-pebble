@@ -4,6 +4,7 @@ var sha256 = require('js-sha256').sha256;
 var protocol = require('./protocol');
 var text = require('./text');
 var api = require('./client');
+var activity = require('./activity');
 var Creation = require('./creation').Creation;
 function Controller(options) {
   this.log = options.log || function () {};
@@ -46,8 +47,8 @@ Controller.prototype.handle = function (message) {
     if (message.Action === 4) return self.refresh(function (error) {
       done(error, [{Kind: protocol.kind.UPDATED}]);
     }, generation);
-    return self.list(message.Offset || 0, message.Action === 1, done, generation,
-      {limit: message.Limit, anchor: message.Route, relative: message.Index, revision: message.Revision, continuation: message.Action === 2 || message.Action === 3});
+    return self.list(message.Offset || 0, message.Action === 1 || message.Action === 5, done, generation,
+      {opening: message.Action === 5, limit: message.Limit, anchor: message.Route, relative: message.Action === 5 ? 0 : message.Index, revision: message.Revision, continuation: message.Action === 2 || message.Action === 3});
   }
   var row = self.routes[message.Route];
   if (!row) return done(api.problem(i18n.t('stale_list'), 'stale'));
@@ -89,14 +90,14 @@ function stateLabel(status, unread) {
   if (status === 'cancelled' || status === 'rolled_back') return i18n.t('state_cancelled');
   return i18n.t('state_idle');
 }
-var workingStatuses = ['preparing', 'queued', 'starting', 'running', 'waiting'];
+
 function matchesCategory(thread, category) {
   if (thread.settled) return category === 3;
   if (thread.snoozed) return category === 2;
-  return (workingStatuses.indexOf(thread.status) >= 0 ? 1 : 0) === category;
+  return (activity.working(thread) ? 1 : 0) === category;
 }
 function sortRows(rows) {
-  function rank(row) { return row.status === 'waiting' ? 0 : /^(running|preparing|queued|starting)$/.test(row.status) ? 1 : 2; }
+  function rank(row) { return row.offline ? 3 : activity.needsInput(row) ? 0 : activity.working(row) ? 1 : 2; }
   rows.sort(function (a, b) { return rank(a) - rank(b) || b.updatedAt.localeCompare(a.updatedAt) || a.route.localeCompare(b.route); });
 }
 // Build a replacement off to the side. A cancelled or failed refresh cannot corrupt
@@ -141,9 +142,10 @@ Controller.prototype.refresh = function (callback, generation) {
           }
           self.log('list page: ' + (result.threads || []).length + ' threads, cursor ' + cursor);
           (result.threads || []).forEach(function (thread) {
+            if (thread.movedTo || thread.archivedAt) return;
             var route = sha256(env.environmentId + '\n' + thread.threadId).slice(0, 16);
             collected[route] = {route: route, environmentId: env.environmentId, threadId: thread.threadId, label: env.label,
-              title: thread.title, status: thread.status, latestRunId: thread.latestRunId || null, itemCount: thread.itemCount || 0, settled: !!thread.settled, snoozed: !!thread.snoozed, updatedAt: thread.updatedAt};
+              title: thread.title, status: thread.status, waitingForInput: activity.needsInput(thread), latestRunId: thread.latestRunId || null, itemCount: thread.itemCount || 0, settled: !!thread.settled, snoozed: !!thread.snoozed, updatedAt: thread.updatedAt};
           });
           if (result.nextCursor !== null && result.nextCursor !== undefined) {
             if (typeof result.nextCursor !== 'number' || result.nextCursor % 1 || result.nextCursor <= cursor)
@@ -168,6 +170,11 @@ Controller.prototype.list = function (offset, refresh, callback, generation, opt
     if (error) return callback(error);
     if (generation !== undefined && generation !== self.generation) return;
     if (options.continuation && options.revision !== self.revision) return callback(null, [{Kind: protocol.kind.RESET}]);
+    if (options.opening) self.category = self.snapshot.some(function (row) {
+      return !row.offline && !row.snoozed && !row.settled && activity.needsInput(row);
+    }) ? 1 : 0;
+    var followed = self.restore('followed');
+    var tracked = followed ? followed.route : '';
     self.rows = self.snapshot.filter(function (row) { return matchesCategory(row, self.category); });
     var relative = Math.max(0, Math.min(options.relative || 0, limit - 1)), anchor = -1;
     if (options.anchor) self.rows.some(function (row, i) { if (row.route === options.anchor) { anchor = i; return true; } return false; });
@@ -175,18 +182,31 @@ Controller.prototype.list = function (offset, refresh, callback, generation, opt
     // Clamp a refresh after deletion; normal end-of-list requests return an empty page.
     if (refresh || options.anchor) offset = Math.min(offset, Math.max(0, self.rows.length - limit));
     var page = self.rows.slice(offset, offset + limit);
-    var responses = [{Kind: protocol.kind.LIST, Revision: self.revision, Category: self.category, Action: self.client.access === 'read-only' ? 1 : 0,
+    var responses = [{Kind: protocol.kind.LIST, Followed: tracked, Revision: self.revision, Category: self.category, Action: self.client.access === 'read-only' ? 1 : 0,
       Count: page.length, Offset: offset, Index: anchor >= 0 ? anchor - offset : Math.min(relative, Math.max(0, page.length - 1)),
       Total: self.rows.length, HasMore: offset + page.length < self.rows.length ? 1 : 0, Notice: self.listNotice}];
     page.forEach(function (row, index) { responses.push({Kind: protocol.kind.ROW, Index: index, Route: row.route,
-      Title: text.clip(row.title, 252), Subtitle: text.clip(row.label + ' · ' + (row.offline ? i18n.t('offline') : stateLabel(row.status, row.unread)), 78)}); });
+      Title: text.clip(row.title, 252), Subtitle: text.clip((tracked === row.route ? i18n.t('following') + ' · ' : '') +
+        (row.offline ? i18n.t('offline') : activity.needsInput(row) ? i18n.t('needs_you') : stateLabel(row.status, row.unread)) + ' · ' + row.label, 78)}); });
     callback(null, responses);
   }
   if (refresh || !self.snapshot) self.refresh(finish, generation); else finish();
 };
-// Numeric actions: settle, 1h, 3h, tomorrow, unsettle, unsnooze, local mark-unread.
+// Numeric actions: settle, 1h, 3h, tomorrow, unsettle, unsnooze, local mark-unread, follow, unfollow.
 Controller.prototype.organize = function (row, action, callback, generation, options) {
   var self = this;
+  if (action === 8 || action === 9) {
+    var previous = self.restore('followed');
+    try {
+      if (action === 8) self.storage.setItem('t3.followed', JSON.stringify({
+        route: row.route, environmentId: row.environmentId, threadId: row.threadId
+      }));
+      else if (previous && previous.route === row.route) self.storage.removeItem('t3.followed');
+    } catch (_) { return callback(api.problem(i18n.t('creation_storage'), 'storage')); }
+    options = options || {};
+    return self.list(options.Offset || 0, false, callback, generation,
+      {limit: options.Limit, anchor: row.route, relative: options.Index});
+  }
   if (action === 7) {
     delete self.readState[row.route]; delete self.receipts[row.route];
     self.storage.setItem('t3.read-state', JSON.stringify(self.readState));

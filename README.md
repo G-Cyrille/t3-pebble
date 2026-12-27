@@ -4,7 +4,7 @@ Read your T3 Code threads and reply from a Pebble Time 2. Buttons, saved replies
 
 ![Thread list](store/screenshots/emery_threads.png)
 
-[Install from the Pebble Appstore](https://apps.repebble.com/f09e2c791fbb4dd6a175e69b) · [Download 1.1.0](https://github.com/G-Cyrille/t3-pebble/releases/tag/v1.1.0)
+[Install from the Pebble Appstore](https://apps.repebble.com/f09e2c791fbb4dd6a175e69b) · [Download 1.2.0](https://github.com/G-Cyrille/t3-pebble/releases/tag/v1.2.0)
 
 English is the default. French is available in the Pebble app settings. [More translations are welcome](TRANSLATING.md).
 
@@ -42,9 +42,19 @@ If creation is unconfirmed, open **New thread** again to resume the same draft. 
 
 **Done means a completed reply unread on this watch. Finished means read.** This read state is stored by the phone companion and is independent of desktop T3 read state. Mark unread affects the watch only. The Ended category also contains idle, failed, and interrupted threads, with their own status labels.
 
+## Watchface plugin
+
+Use Pebble mobile 2.0.0 or newer. After updating, allow the phone app to reach your T3 server or local network if asked. Pick T3 in a plugin-compatible watchface's settings. The plugin uses your existing connection and only reads data.
+
+- **t3/summary** lists all machines together, then each machine. Pick waiting for your input, working, failed in the last 24 hours, estimated oldest wait (from the last thread update), or connection status. Zero counts are blank unless enabled in T3 settings. A question mark means unavailable. A plus sign marks a partial total. Snoozed, settled, archived and moved copies are excluded.
+- **t3/followed** tracks one thread, even with read-only access. Open the thread and press Select → Up → Follow on face. Following a second thread replaces the first. Repeat to stop, or clear the selection in settings. Only allow trusted watchfaces to read its title, project, status, input flag, elapsed time and finish time. Timing is for the latest run and may be unavailable on older servers.
+- The phone requests updates while subscribed, typically every two minutes for counts and every minute for the followed thread. These intervals are hints. No background notifications are sent.
+
+![Following a thread](store/screenshots/emery_followed.png)
+
 ## Refresh behavior
 
-The phone fetches metadata for all threads on all linked machines, then builds a sorted snapshot for the four categories. Waiting threads come first, followed by running threads, then the most recently updated threads. No conversation contents are downloaded until you open a thread.
+The phone fetches metadata for all threads on all linked machines, then builds a sorted snapshot for the four categories. The app opens on Working when a reachable thread needs you. Human requests come first, followed by running threads, then the most recently updated threads. The list requests metadata only. Following uses a separate minimal read for run timestamps.
 
 The list refreshes about every 60 seconds while open and idle. Updates apply after a two-second pause and preserve the selected thread when possible. Pagination starts two rows before the loaded end. Revision checks prevent mixing old and new pages, and the watch holds a moving window of at most 60 threads. Offline machines keep their previous rows, marked offline, until reachable again.
 
@@ -52,7 +62,7 @@ The reader checks for changes about every 20 seconds. It shows a notice; choose 
 
 ## Compatibility
 
-- **Pebble Time 2 / emery** is the only packaged watch platform in 1.0.
+- **Pebble Time 2 / emery** is the only packaged watch platform.
 - **Android** has been used on physical hardware. Release UI, pairing, pagination, and language changes are also checked in the Time 2 emulator.
 - **iPhone reports are welcome.** Setup and dictation have not been validated on iOS. Please use the [iPhone compatibility issue form](https://github.com/G-Cyrille/t3-pebble/issues/new?template=iphone_compatibility.yml) with your iOS and Pebble app versions. Share both successes and failures.
 - Dictation depends on the phone app, its configured service, and network access. It can be unavailable even when reading works. There is no app-specific speech service.
@@ -67,7 +77,7 @@ Install Node.js 22+, a C compiler for native model tests, Python 3, [Pebble Tool
 npm ci
 npm run check
 npm run release
-pebble install --emulator emery build/t3-pebble-v1.1.0.pbw
+pebble install --emulator emery build/t3-pebble-v1.2.0.pbw
 ```
 
 `pebble build` also regenerates translations and the embedded settings page. Release packaging removes SDK source maps containing local paths. [Development](docs/development.md), [contribution policy](CONTRIBUTING.md), [planned work](TODO.md), and [publication procedure](store/PUBLISHING.md).
@@ -77,6 +87,8 @@ AI-assisted issues and PRs are welcome. Disclose the agents and models used for 
 [Privacy policy](https://g-cyrille.github.io/t3-pebble/privacy.html) · [Security reporting](SECURITY.md) · [Releases](https://github.com/G-Cyrille/t3-pebble/releases)
 
 ## En français
+
+Dans les réglages d’un cadran compatible, choisis T3 → summary pour les compteurs ou T3 → followed pour un thread (app mobile Pebble 2.0.0 minimum). Dans le thread, appuie sur Centre → Haut → Suivre au cadran. Refais le geste pour arrêter. Les zéros sont masqués par défaut. Le signe ~ indique une estimation, + un total partiel et ? une donnée indisponible.
 
 Lis les threads T3 et réponds depuis une Pebble Time 2. Dans les réglages de l'app Pebble, choisis Français puis enregistre la langue. La connexion existante reste enregistrée.
 

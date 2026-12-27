@@ -3,9 +3,12 @@
 <style>
 :root{color-scheme:light dark;font-family:system-ui,sans-serif;color:light-dark(#17151c,#f1edf6);background:light-dark(#fff,#15131a)}
 body{margin:0;padding:28px 22px;max-width:480px}h1{font-size:28px;margin:0 0 26px;letter-spacing:-1px}label{display:block;font-size:15px;font-weight:600;margin:24px 0 8px}input,select,button{font:inherit;box-sizing:border-box;width:100%;min-height:48px;border-radius:5px}input,select{padding:10px;border:1px solid light-dark(#a19aa9,#736b7e);color:inherit;background:light-dark(#fff,#211d29)}p{font-size:14px;line-height:1.5;margin:10px 0;color:light-dark(#51495d,#c3b9cf)}button{margin-top:28px;border:0;background:light-dark(#583d80,#d0b5f3);color:light-dark(#fff,#20132f);font-weight:600}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #9871c5;outline-offset:3px}#error{color:light-dark(#a31526,#ffabb5)}.secondary{background:transparent;color:inherit;border:1px solid light-dark(#a19aa9,#736b7e);margin-top:12px}[hidden]{display:none!important}
+input[type=checkbox]{width:auto;min-height:auto;margin-right:8px}
 </style></head><body>
 <h1 data-i18n="cfg_title">T3 for Pebble</h1>
 <label for="language" data-i18n="cfg_language">Language</label><select id="language"></select>
+<label><input type="checkbox" id="zeros"><span data-i18n="cfg_zeros"></span></label>
+<label id="clear-row" hidden><input type="checkbox" id="clear"><span data-i18n="cfg_clear_follow"></span></label>
 <button id="save" type="button" class="secondary" data-i18n="cfg_save">Save language</button>
 <div id="connected" hidden><p data-i18n="cfg_saved"></p><button id="resume" type="button" data-i18n="cfg_open"></button></div>
 <form id="connect">
@@ -26,6 +29,8 @@ var initial=__INITIAL_CONFIG__,catalogs=__CATALOGS__;
 var submitted=false,importedUrl='',parsePairingInput=__PAIRING_INPUT__;
 var server=document.getElementById('server'),code=document.getElementById('code'),access=document.getElementById('access'),error=document.getElementById('error'),language=document.getElementById('language');
 Object.keys(catalogs).forEach(function(id){var option=document.createElement('option');option.value=id;option.textContent=catalogs[id].language;language.appendChild(option);});
+document.getElementById('zeros').checked=!!initial.zeros;
+document.getElementById('clear-row').hidden=!initial.followed;
 language.value=catalogs[initial.language]?initial.language:'en';
 server.value=initial.url||'';access.value=initial.access||'read-only';
 function t(key){return catalogs[language.value].strings[key]||catalogs.en.strings[key];}
@@ -37,7 +42,7 @@ document.getElementById('creation-warning').hidden=!initial.creationPending;
 document.getElementById('connected').hidden=!initial.connected;
 document.getElementById('resume').onclick=function(){close({resume:true});};
 document.getElementById('save').onclick=function(){close({preferences:true});};
-function close(value){value.language=language.value;window.location.href='pebblejs://close#'+encodeURIComponent(JSON.stringify(value));}
+function close(value){value.language=language.value;value.zeros=!!document.getElementById('zeros').checked;if(document.getElementById('clear').checked)value.clearFollow=true;window.location.href='pebblejs://close#'+encodeURIComponent(JSON.stringify(value));}
 function importLink(){
 if(importedUrl&&server.value.trim()!==importedUrl){code.value='';importedUrl='';}
 var value=parsePairingInput(server.value);

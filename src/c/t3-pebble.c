@@ -38,7 +38,7 @@ static bool s_list_error;
 static int s_page, s_pages;
 static int s_request, s_last_command, s_last_offset, s_last_action;
 static bool s_busy, s_read_only, s_pending;
-static char s_route[17], s_thread_title[256], s_text[TEXT_SIZE], s_draft[DRAFT_SIZE];
+static char s_followed[17], s_route[17], s_thread_title[256], s_text[TEXT_SIZE], s_draft[DRAFT_SIZE];
 static char s_header_text[96], s_footer_text[96], s_notice[160];
 
 static bool s_creating, s_new_submitted, s_choice_receiving;
@@ -134,7 +134,7 @@ static void request(Command command, int offset, int action) {
     APP_LOG(APP_LOG_LEVEL_INFO, "Request command=%d offset=%d", command, offset);
     clear_timeout(); s_request = (s_request + 1) & 0x7fffffff;
     s_auto_refresh = command == CMD_LIST && action == 4;
-    if (command == CMD_LIST && (action == 1 || action == 4)) s_last_refresh = time(NULL);
+    if (command == CMD_LIST && (action == 1 || action == 4 || action == 5)) s_last_refresh = time(NULL);
     if (command == CMD_LIST && action != 4) s_dirty = false;
     s_last_command = command; s_last_offset = offset; s_last_action = action;
     s_list.receiving = false; s_choice_receiving = false;
@@ -289,12 +289,13 @@ static void clicks(void *context) {
 }
 static int management_count(bool thread) {
   if (!thread) return s_read_only ? 1 : 2;
-  return s_read_only ? 2 : s_category == 3 ? 4 : 5;
+  return s_read_only ? 3 : s_category == 3 ? 5 : 6;
 }
 static const char *management_label(int row, bool thread) {
   if (row == 0) return tr(T_REFRESH_ALL);
   if (!s_read_only && row == 1) return tr(T_NEW_THREAD);
-  if (row == management_count(thread) - 1) return tr(T_MARK_UNREAD);
+  if (row == management_count(thread) - 1) return tr(!strcmp(s_followed, s_route) ? T_UNFOLLOW : T_FOLLOW);
+  if (row == management_count(thread) - 2) return tr(T_MARK_UNREAD);
   if (!s_read_only) row--;
   if (row == 1) return s_category == 3 ? tr(T_UNSETTLE) : tr(T_SETTLE);
   return s_category == 2 ? tr(T_WAKE) : tr(T_SNOOZE);
@@ -303,6 +304,9 @@ static void management_select(int row, bool thread) {
   if (row == 0) { s_route[0] = '\0'; request(CMD_LIST, s_list.base, 1); }
   else if (!s_read_only && row == 1) start_creation();
   else if (thread && row == management_count(thread) - 1) {
+    request(CMD_ORGANIZE, s_list.base, !strcmp(s_followed, s_route) ? 9 : 8);
+  }
+  else if (thread && row == management_count(thread) - 2) {
     // An already queued display receipt must not undo the user's explicit action.
     if (s_seen_timer) { app_timer_cancel(s_seen_timer); s_seen_timer = NULL; }
     s_read_token[0] = '\0';
@@ -545,7 +549,7 @@ static void inbox(DictionaryIterator *message, void *context) {
   if (kind == MSG_CONNECTED) {
     s_read_only = number(message, MESSAGE_KEY_Action, 0);
     s_route[0] = '\0'; s_draft[0] = '\0';
-    request(CMD_LIST, 0, 1);
+    request(CMD_LIST, 0, 5);
     return;
   }
   if (kind == MSG_NOTICE) {
@@ -554,7 +558,7 @@ static void inbox(DictionaryIterator *message, void *context) {
     if (id && s_view == VIEW_READ) {
       if (strcmp(s_notice, notice)) { copy(s_notice, sizeof(s_notice), notice); footer(notice); vibes_short_pulse(); }
     } else if (!id && !s_busy) {
-      if (!strcmp(notice, tr(T_READY)) && !s_list.count) request(CMD_LIST, 0, 1);
+      if (!strcmp(notice, tr(T_READY)) && !s_list.count) request(CMD_LIST, 0, 5);
       else { body(notice); show(VIEW_SENT); }
     }
     return;
@@ -569,6 +573,8 @@ static void inbox(DictionaryIterator *message, void *context) {
   if (kind == MSG_ERROR) { fail(string(message, MESSAGE_KEY_Text)); return; }
   if (kind == MSG_LIST) {
     APP_LOG(APP_LOG_LEVEL_INFO, "List id=%d category=%d count=%d", id, number(message, MESSAGE_KEY_Category, -1), number(message, MESSAGE_KEY_Count, -1));
+    if (s_busy && s_last_command == CMD_LIST && s_last_action == 5)
+      s_category = number(message, MESSAGE_KEY_Category, 0) == 1 ? 1 : 0;
     if (!s_busy || (s_last_command != CMD_LIST && s_last_command != CMD_ORGANIZE) ||
         number(message, MESSAGE_KEY_Category, -1) != s_category) return;
     int count = number(message, MESSAGE_KEY_Count, -1);
@@ -576,6 +582,7 @@ static void inbox(DictionaryIterator *message, void *context) {
         number(message, MESSAGE_KEY_Total, -1), number(message, MESSAGE_KEY_Index, 0))) {
       fail(tr(T_INVALID_LIST)); return;
     }
+    copy(s_followed, sizeof(s_followed), string(message, MESSAGE_KEY_Followed));
     copy(s_incoming_revision, sizeof(s_incoming_revision), string(message, MESSAGE_KEY_Revision));
     s_read_only = number(message, MESSAGE_KEY_Action, s_read_only) != 0;
     copy(s_notice, sizeof(s_notice), string(message, MESSAGE_KEY_Notice));
@@ -644,7 +651,7 @@ static void poll(void *context) {
     request(CMD_LIST, s_list.base, 4);
   s_poll = app_timer_register(20000, poll, NULL);
 }
-static void initial_request(void *context) { if (!s_request) request(CMD_LIST, 0, 1); }
+static void initial_request(void *context) { if (!s_request) request(CMD_LIST, 0, 5); }
 static void load(Window *window) {
   Layer *root = window_get_root_layer(window); GRect bounds = layer_get_bounds(root);
   GRect content = GRect(0, HEADER_HEIGHT, bounds.size.w, bounds.size.h - HEADER_HEIGHT - FOOTER_HEIGHT);

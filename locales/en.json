@@ -123,7 +123,7 @@
     "cfg_saved": "A connection is saved.",
     "cfg_open": "Open threads on the watch",
     "cfg_language": "Language",
-    "cfg_save": "Save language",
+    "cfg_save": "Save preferences",
     "cfg_server": "T3 address or pairing link",
     "cfg_server_help": "Paste the T3 pairing link to fill the address and code, or enter them separately. Your phone must reach the server, using your VPN if needed.",
     "cfg_code": "T3 pairing code",
@@ -157,6 +157,20 @@
     "creating_thread": "Creating thread…",
     "new_instructions": "Press Select to dictate your request. Review the text before creating the thread.",
     "new_microphone": "Dictation is unavailable. Check your phone speech service and try again.",
-    "creation_storage": "Cannot save the creation request on this phone. Free some storage and retry."
+    "creation_storage": "Cannot save the creation request on this phone. Free some storage and retry.",
+    "follow": "Follow on face",
+    "unfollow": "Stop following",
+    "cfg_zeros": "Show zero counts",
+    "needs_you": "Needs you",
+    "following": "Following",
+    "no_follow": "No thread followed",
+    "followed": "Followed thread",
+    "working": "Working",
+    "failed_day": "Failed (24h)",
+    "partial": "Incomplete",
+    "online": "Online",
+    "no": "Off",
+    "waiting_for_you": "Waiting for you",
+    "cfg_clear_follow": "Clear followed thread"
   }
 }

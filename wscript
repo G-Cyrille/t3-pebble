@@ -27,6 +27,7 @@ def configure(ctx):
 def build(ctx):
     subprocess.check_call(['node', 'scripts/prepare-locales.js'])
     subprocess.check_call(['node', 'scripts/prepare-config.js'])
+    subprocess.check_call(['node', 'scripts/prepare-plugin.js'])
     ctx.load('pebble_sdk')
 
     build_worker = os.path.exists('worker_src')

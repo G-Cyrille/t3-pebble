@@ -51,7 +51,7 @@ test('new installs have no server default; saving the language requires no pairi
   assert.equal(document.getElementById('access').value, 'read-only');
   document.getElementById('language').value = 'fr';
   document.getElementById('save').onclick();
-  assert.deepEqual(result(), {preferences: true, language: 'fr'});
+  assert.deepEqual(result(), {preferences: true, language: 'fr', zeros: false});
 });
 
 test('une connexion en lecture seule bloque les réponses avant le réseau', async () => {
@@ -203,4 +203,21 @@ test('replacing an imported link never reuses its code for a different server', 
   server.value = 'https://second.example.org/pair#token=SECOND'; server.oninput();
   assert.equal(server.value, 'https://second.example.org');
   assert.equal(code.value, 'SECOND');
+});
+
+test('zero display and clearing a followed thread require no pairing, including after server removal', () => {
+  const app = runtime({connection});
+  app.events.ready();
+  app.storage.setItem('t3.followed', JSON.stringify({threadId: 'old'}));
+  const form = formRuntime({followed: true});
+  form.document.getElementById('zeros').checked = true;
+  form.document.getElementById('clear').checked = true;
+  form.document.getElementById('save').onclick();
+  app.submit(form.result());
+  assert.equal(app.storage.getItem('t3.followed'), null);
+  assert.equal(JSON.parse(app.storage.getItem('t3.preferences')).zeros, true);
+  assert.equal(app.counts().pairCalls, 0);
+  app.storage.setItem('t3.followed', JSON.stringify({threadId: 'another'}));
+  app.submit({disconnect: true});
+  assert.equal(app.storage.getItem('t3.followed'), null);
 });

@@ -4,6 +4,12 @@ The watch is a native C app. `thread-list.c` contains a host-testable bounded li
 
 `locales/*.json` generate the C string table, companion catalog, and embedded settings translations. `wscript` regenerates these before every Pebble build, including builds initiated outside npm.
 
+## Plugin
+
+The SDK packages the watch app and plugin together. The build bundles the client, activity rules and translations into a standalone script using esbuild. The phone plugin uses fetch, shares localStorage with PKJS and exposes no write actions. No T3 host is hardcoded. Private networks use LocalNetwork and Pebble can ask for the user-selected host at runtime.
+
+The first t3/summary instance is all, followed by stable machine instances. Numeric oldest and duration readings are in minutes. The oldest wait approximates the age of the last update, and the failure window uses updatedAt. A missing numeric value with blank text means zero or absent timing. An unavailable machine uses a question mark, and online is false for partial totals. t3/followed keeps a stable instance ID when the selection changes. The finished timestamp is in Unix seconds.
+
 ## Check and build
 
 ```sh
@@ -21,7 +27,7 @@ The checks parse the companion as ES5 and run Node behavior tests plus C list te
 
 ```sh
 node test/fixture-server.js
-pebble install --emulator emery build/t3-pebble-v1.1.0.pbw
+pebble install --emulator emery build/t3-pebble-v1.2.0.pbw
 python3 scripts/emulator-config.py artifacts/fixture-config.json
 pebble screenshot --emulator emery --no-open artifacts/example.png
 ```

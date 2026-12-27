@@ -8,3 +8,4 @@ artifacts/
 .env*
 src/c/i18n-generated.h
 src/pkjs/catalogs.json
+src/plugin/bundle.js

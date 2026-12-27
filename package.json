@@ -1,14 +1,14 @@
 {
   "name": "t3-pebble",
   "author": "G-Cyrille",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "keywords": [
     "pebble-app"
   ],
   "private": true,
   "scripts": {
     "test": "node --test test/*.test.js",
-    "prepare-config": "node scripts/prepare-locales.js && node scripts/prepare-config.js",
+    "prepare-config": "node scripts/prepare-locales.js && node scripts/prepare-config.js && node scripts/prepare-plugin.js",
     "build": "npm run prepare-config && pebble build",
     "check": "npm run prepare-config && node scripts/check-js.js && npm test",
     "release": "npm run build && python3 scripts/package-release.py"
@@ -17,13 +17,14 @@
     "js-sha256": "0.11.1"
   },
   "devDependencies": {
-    "acorn": "8.15.0"
+    "acorn": "8.15.0",
+    "esbuild": "^0.28.2"
   },
   "pebble": {
     "displayName": "T3 for Pebble",
     "uuid": "7f49ca50-ad16-4da5-a138-e2400a3a2bcf",
     "sdkVersion": "3",
-    "manifestVersion": 1,
+    "manifestVersion": 2,
     "enableMultiJS": true,
     "targetPlatforms": [
       "emery"
@@ -54,7 +55,8 @@
       "Limit",
       "Revision",
       "Language",
-      "Creation"
+      "Creation",
+      "Followed"
     ],
     "resources": {
       "media": [
@@ -63,6 +65,104 @@
           "name": "MENU_ICON",
           "file": "images/menu-icon.png",
           "menuIcon": true
+        }
+      ]
+    },
+    "usesPermissions": [
+      {
+        "name": "LocalNetwork",
+        "reason": "Connect to the T3 server you choose on your private network.",
+        "required": false
+      }
+    ],
+    "plugin": {
+      "description": "T3 thread counts across linked machines and the latest run of a thread you follow.",
+      "script": "src/plugin/bundle.js",
+      "definesPermissions": [
+        {
+          "name": "FollowedThread",
+          "kind": "read",
+          "label": "Read the followed thread title, project and status"
+        }
+      ],
+      "sources": [
+        {
+          "category": "t3",
+          "items": [
+            "summary"
+          ],
+          "properties": {
+            "name": [
+              "shortText",
+              "longText"
+            ],
+            "waiting": [
+              "numericValue",
+              "shortText",
+              "longText"
+            ],
+            "working": [
+              "numericValue",
+              "shortText",
+              "longText"
+            ],
+            "failed": [
+              "numericValue",
+              "shortText",
+              "longText"
+            ],
+            "oldest": [
+              "numericValue",
+              "shortText",
+              "longText"
+            ],
+            "online": [
+              "boolean",
+              "shortText",
+              "longText"
+            ]
+          },
+          "supportsMultiple": true,
+          "suggestedRefreshIntervalSec": 120
+        },
+        {
+          "category": "t3",
+          "items": [
+            "followed"
+          ],
+          "properties": {
+            "name": [
+              "shortText",
+              "longText"
+            ],
+            "project": [
+              "shortText",
+              "longText"
+            ],
+            "status": [
+              "shortText",
+              "longText"
+            ],
+            "waiting": [
+              "boolean",
+              "shortText",
+              "longText"
+            ],
+            "duration": [
+              "numericValue",
+              "shortText",
+              "longText"
+            ],
+            "finished": [
+              "timestamp",
+              "shortText",
+              "longText"
+            ]
+          },
+          "callerPermissions": [
+            "FollowedThread"
+          ],
+          "suggestedRefreshIntervalSec": 60
         }
       ]
     }

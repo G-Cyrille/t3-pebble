@@ -51,7 +51,7 @@ Pebble.addEventListener('appmessage', function (event) {
 });
 Pebble.addEventListener('showConfiguration', function () {
   var config = saved() || {};
-  var initial = {url: config.url || '', access: config.access || '', connected: !!config.token, language: i18n.language(), creationPending: !!(controller && controller.creation && controller.creation.pending && !controller.creation.pending.acknowledged)};
+  var initial = {zeros: !!preferences().zeros, followed: !!localStorage.getItem('t3.followed'), url: config.url || '', access: config.access || '', connected: !!config.token, language: i18n.language(), creationPending: !!(controller && controller.creation && controller.creation.pending && !controller.creation.pending.acknowledged)};
   Pebble.openURL('data:text/html;charset=utf-8,' + encodeURIComponent(page.replace('__INITIAL_CONFIG__', JSON.stringify(initial).replace(/</g, '\\u003c'))));
 });
 Pebble.addEventListener('webviewclosed', function (event) {
@@ -60,7 +60,8 @@ Pebble.addEventListener('webviewclosed', function (event) {
   try { config = JSON.parse(decodeURIComponent(event.response)); } catch (_) { return deliver({Kind: protocol.kind.ERROR, Request: 0, Text: i18n.t('settings_invalid')}); }
   if (config.language) {
     i18n.set(config.language);
-    localStorage.setItem('t3.preferences', JSON.stringify({language: i18n.language()}));
+    localStorage.setItem('t3.preferences', JSON.stringify({language: i18n.language(), zeros: config.zeros === undefined ? !!preferences().zeros : !!config.zeros}));
+    if (config.clearFollow) localStorage.removeItem('t3.followed');
     if (controller) controller.documents = {};
   }
   if (config.preferences) {
@@ -71,7 +72,7 @@ Pebble.addEventListener('webviewclosed', function (event) {
   }
   if (config.disconnect) {
     serial++; pairingState = null; if (controller) { controller.generation++; if (controller.creation) controller.creation.detached = true; }
-    localStorage.removeItem('t3.connection'); localStorage.removeItem('t3.pending'); localStorage.removeItem('t3.creation');
+    localStorage.removeItem('t3.followed'); localStorage.removeItem('t3.connection'); localStorage.removeItem('t3.pending'); localStorage.removeItem('t3.creation');
     client = null; controller = null;
     return deliver({Kind: protocol.kind.ERROR, Request: 0, Text: i18n.t('disconnected')});
   }
@@ -91,6 +92,7 @@ Pebble.addEventListener('webviewclosed', function (event) {
       return resume(previous, attempt, error);
     }
     if (error) return deliver({Kind: protocol.kind.ERROR, Request: 0, Text: text.clip(error.message, 400)});
+    if (!previous || previous.token !== connection.token || previous.url !== connection.url) localStorage.removeItem('t3.followed');
     localStorage.setItem('t3.connection', JSON.stringify(connection)); connect(connection);
     connected(connection);
   });

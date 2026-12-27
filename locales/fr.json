@@ -123,7 +123,7 @@
     "cfg_saved": "Une connexion est déjà enregistrée.",
     "cfg_open": "Ouvrir les threads sur la montre",
     "cfg_language": "Langue",
-    "cfg_save": "Enregistrer la langue",
+    "cfg_save": "Enregistrer",
     "cfg_server": "Adresse ou lien T3",
     "cfg_server_help": "Colle le lien d’appairage T3 pour remplir l’adresse et le code, ou saisis-les séparément. Le téléphone doit joindre le serveur, via ton VPN si nécessaire.",
     "cfg_code": "Code d’appairage T3",
@@ -157,6 +157,20 @@
     "creating_thread": "Création du thread…",
     "new_instructions": "Appuie au centre pour dicter ta demande. Tu pourras la relire avant de créer le thread.",
     "new_microphone": "La dictée est indisponible. Vérifie le service vocal du téléphone puis réessaie.",
-    "creation_storage": "Impossible d’enregistrer la demande sur le téléphone. Libère de l’espace puis réessaie."
+    "creation_storage": "Impossible d’enregistrer la demande sur le téléphone. Libère de l’espace puis réessaie.",
+    "follow": "Suivre au cadran",
+    "unfollow": "Ne plus suivre",
+    "cfg_zeros": "Afficher les compteurs à 0",
+    "needs_you": "À toi",
+    "following": "Suivi",
+    "no_follow": "Aucun suivi",
+    "followed": "Thread suivi",
+    "working": "En cours",
+    "failed_day": "Échecs (24 h)",
+    "partial": "Incomplet",
+    "online": "En ligne",
+    "no": "Non",
+    "waiting_for_you": "Attend ta réponse",
+    "cfg_clear_follow": "Effacer le suivi"
   }
 }
