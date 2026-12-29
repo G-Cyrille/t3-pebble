@@ -6,13 +6,17 @@ var text = require('./text');
 var api = require('./client');
 var activity = require('./activity');
 var Creation = require('./creation').Creation;
+var folders = require('./folders');
+var Questions = require('./questions').Questions;
 function Controller(options) {
   this.log = options.log || function () {};
   this.client = options.client; this.storage = options.storage; this.send = options.send;
   this.rows = []; this.routes = {}; this.environments = []; this.snapshot = null; this.listNotice = ''; this.revision = '';
+  this.folders = {}; this.flash = '';
   this.category = 0; this.documents = {}; this.generation = 0; this.request = 0;
   this.pending = this.restore('pending');
   this.creation = new Creation(this);
+  this.questions = new Questions(this);
   this.readState = this.restore('read-state') || {}; this.receipts = {}; this.receiptSerial = 0;
 }
 Controller.prototype.restore = function (key) {
@@ -37,8 +41,8 @@ Controller.prototype.handle = function (message) {
   if ((command === protocol.command.ENVIRONMENTS || command === protocol.command.PROJECTS) &&
       (typeof message.Offset !== 'undefined' && (typeof message.Offset !== 'number' || message.Offset < 0 || message.Offset % 1)))
     return done(api.problem(i18n.t('invalid_page'), 'input'));
-  if (command === protocol.command.ENVIRONMENTS) return self.creation.begin(message.Offset || 0, done, generation);
-  if (command === protocol.command.PROJECTS) return self.creation.listProjects(message.Route, message.Offset || 0, done, generation);
+  if (command === protocol.command.ENVIRONMENTS) return self.creation.begin(message.Offset || 0, done, generation, message.Folder);
+  if (command === protocol.command.PROJECTS) return message.Folder ? self.creation.folderProjects(message.Folder, message.Offset || 0, done, generation) : self.creation.listProjects(message.Route, message.Offset || 0, done, generation);
   if (command === protocol.command.CREATE) return self.creation.create(message, done);
   if (command === protocol.command.LIST) {
     var category = message.Category === undefined ? self.category : message.Category;
@@ -48,12 +52,20 @@ Controller.prototype.handle = function (message) {
       done(error, [{Kind: protocol.kind.UPDATED}]);
     }, generation);
     return self.list(message.Offset || 0, message.Action === 1 || message.Action === 5, done, generation,
-      {opening: message.Action === 5, limit: message.Limit, anchor: message.Route, relative: message.Action === 5 ? 0 : message.Index, revision: message.Revision, continuation: message.Action === 2 || message.Action === 3});
+      {opening: message.Action === 5, folder: message.Action === 5 ? '' : message.Folder, limit: message.Limit, anchor: message.Route, relative: message.Action === 5 ? 0 : message.Index, revision: message.Revision, continuation: message.Action === 2 || message.Action === 3});
   }
+  if (command === protocol.command.ORGANIZE && self.folders[message.Route]) return self.organizeFolder(self.folders[message.Route], message.Action, done, generation, message);
   var row = self.routes[message.Route];
   if (!row) return done(api.problem(i18n.t('stale_list'), 'stale'));
   if (command === protocol.command.READ) return self.read(row, message.Offset === undefined ? -1 : message.Offset, !!message.Action, done, generation);
   if (command === protocol.command.ORGANIZE) return self.organize(row, message.Action, done, generation, message);
+  if (command === protocol.command.FOLDERS) {
+    if (self.client.access === 'read-only') return done(api.problem(i18n.t('rights_readonly'), 'capability_denied'));
+    return done(null, self.creation.page(folders.destinations(self.folders, row), message.Offset || 0, 2));
+  }
+  if (command === protocol.command.FILE) return self.file(row, message, done, generation);
+  if (command === protocol.command.QUESTION) return self.questions.show(row, message.Action, message.Offset || 0, done, generation);
+  if (command === protocol.command.ANSWER) return self.questions.answer(row, message, done);
   if (command === protocol.command.SEND) return self.reply(row, message.Message, done);
   if (command === protocol.command.RETRY) {
     if (!self.pending || self.pending.route !== row.route) return done(api.problem(i18n.t('no_pending'), 'pending'));
@@ -91,6 +103,7 @@ function stateLabel(status, unread) {
   return i18n.t('state_idle');
 }
 
+function rowFlags(row) { return (row.settled ? protocol.row.SETTLED : 0) | (row.snoozed ? protocol.row.SNOOZED : 0); }
 function matchesCategory(thread, category) {
   if (thread.settled) return category === 3;
   if (thread.snoozed) return category === 2;
@@ -100,6 +113,10 @@ function sortRows(rows) {
   function rank(row) { return row.offline ? 3 : activity.needsInput(row) ? 0 : activity.working(row) ? 1 : 2; }
   rows.sort(function (a, b) { return rank(a) - rank(b) || b.updatedAt.localeCompare(a.updatedAt) || a.route.localeCompare(b.route); });
 }
+Controller.prototype.revise = function () {
+  this.revision = sha256(String(Date.now()) + ':' + Math.random()).slice(0, 16);
+  if (this.snapshot) this.folders = folders.build(this.snapshot);
+};
 // Build a replacement off to the side. A cancelled or failed refresh cannot corrupt
 // the order/offsets currently being browsed, or resurrect half an older snapshot.
 Controller.prototype.refresh = function (callback, generation) {
@@ -123,8 +140,8 @@ Controller.prototype.refresh = function (callback, generation) {
         self.snapshot = Object.keys(rows).map(function (route) { return rows[route]; });
         self.snapshot.forEach(function (row) { row.unread = self.isUnread(row); });
         sortRows(self.snapshot); self.routes = rows; self.environments = environments;
-        self.revision = sha256(String(Date.now()) + ':' + Math.random()).slice(0, 16);
-        self.documents = {}; self.listNotice = text.clip(warnings.join(' · '), 140);
+        self.revise(); if (self.flash) warnings.unshift(self.flash);
+        self.flash = ''; self.documents = {}; self.listNotice = text.clip(warnings.join(' · '), 140);
         self.log('refresh complete: ' + self.snapshot.length + ' threads');
         return callback(null);
       }
@@ -145,7 +162,7 @@ Controller.prototype.refresh = function (callback, generation) {
             if (thread.movedTo || thread.archivedAt) return;
             var route = sha256(env.environmentId + '\n' + thread.threadId).slice(0, 16);
             collected[route] = {route: route, environmentId: env.environmentId, threadId: thread.threadId, label: env.label,
-              title: thread.title, status: thread.status, waitingForInput: activity.needsInput(thread), latestRunId: thread.latestRunId || null, itemCount: thread.itemCount || 0, settled: !!thread.settled, snoozed: !!thread.snoozed, updatedAt: thread.updatedAt};
+              projectId: thread.projectId, group: folders.clean(thread.group), title: thread.title, status: thread.status, waitingForInput: activity.needsInput(thread), latestRunId: thread.latestRunId || null, itemCount: thread.itemCount || 0, settled: !!thread.settled, snoozed: !!thread.snoozed, updatedAt: thread.updatedAt};
           });
           if (result.nextCursor !== null && result.nextCursor !== undefined) {
             if (typeof result.nextCursor !== 'number' || result.nextCursor % 1 || result.nextCursor <= cursor)
@@ -175,24 +192,97 @@ Controller.prototype.list = function (offset, refresh, callback, generation, opt
     }) ? 1 : 0;
     var followed = self.restore('followed');
     var tracked = followed ? followed.route : '';
-    self.rows = self.snapshot.filter(function (row) { return matchesCategory(row, self.category); });
+    // An emptied folder has nothing left to show. Return to the category.
+    var folder = options.folder ? self.folders[options.folder] : null;
+    self.rows = folder ? folders.contents(folder) :
+      folders.outline(self.snapshot.filter(function (row) { return matchesCategory(row, self.category); }), self.folders, self.category === 1);
     var relative = Math.max(0, Math.min(options.relative || 0, limit - 1)), anchor = -1;
     if (options.anchor) self.rows.some(function (row, i) { if (row.route === options.anchor) { anchor = i; return true; } return false; });
     if (anchor >= 0) offset = Math.max(0, anchor - relative);
     // Clamp a refresh after deletion; normal end-of-list requests return an empty page.
     if (refresh || options.anchor) offset = Math.min(offset, Math.max(0, self.rows.length - limit));
     var page = self.rows.slice(offset, offset + limit);
-    var responses = [{Kind: protocol.kind.LIST, Followed: tracked, Revision: self.revision, Category: self.category, Action: self.client.access === 'read-only' ? 1 : 0,
+    var responses = [{Kind: protocol.kind.LIST, Followed: tracked, Folder: folder ? folder.route : '', Title: folder ? text.clip(folder.group.name, 78) : '', Revision: self.revision, Category: self.category, Action: self.client.access === 'read-only' ? 1 : 0,
       Count: page.length, Offset: offset, Index: anchor >= 0 ? anchor - offset : Math.min(relative, Math.max(0, page.length - 1)),
-      Total: self.rows.length, HasMore: offset + page.length < self.rows.length ? 1 : 0, Notice: self.listNotice}];
-    page.forEach(function (row, index) { responses.push({Kind: protocol.kind.ROW, Index: index, Route: row.route,
-      Title: text.clip(row.title, 252), Subtitle: text.clip((tracked === row.route ? i18n.t('following') + ' · ' : '') +
-        (row.offline ? i18n.t('offline') : activity.needsInput(row) ? i18n.t('needs_you') : stateLabel(row.status, row.unread)) + ' · ' + row.label, 78)}); });
+      Total: self.rows.length, HasMore: offset + page.length < self.rows.length ? 1 : 0, Notice: options.notice ? text.clip(options.notice, 140) : self.listNotice}];
+    function threadState(row) {
+      if (row.offline) return i18n.t('offline');
+      if (folder && row.settled) return i18n.t('tab_settled');
+      if (folder && row.snoozed) return i18n.t('tab_snoozed');
+      return activity.needsInput(row) ? i18n.t('needs_you') : stateLabel(row.status, row.unread);
+    }
+    page.forEach(function (row, index) {
+      var response = {Kind: protocol.kind.ROW, Index: index, Route: row.route, Title: text.clip(row.title, 252)};
+      if (row.folder) {
+        var unread = row.visible.some(function (thread) { return thread.unread; }) && !activity.working(row.lead);
+        response.Flags = protocol.row.FOLDER; response.Color = folders.color(row);
+        response.Subtitle = text.clip(folders.size(row) + ' · ' + (unread ? i18n.t('state_unread') : threadState(row.lead)), 78);
+      } else {
+        response.Flags = rowFlags(row);
+        // Outside its folder, name the folder of a thread that waits for the user.
+        response.Subtitle = text.clip((tracked === row.route ? i18n.t('following') + ' · ' : '') + threadState(row) + ' · ' +
+          (row.group && !folder ? row.group.name : row.label), 78);
+      }
+      responses.push(response);
+    });
     callback(null, responses);
   }
   if (refresh || !self.snapshot) self.refresh(finish, generation); else finish();
 };
-// Numeric actions: settle, 1h, 3h, tomorrow, unsettle, unsnooze, local mark-unread, follow, unfollow.
+function organizeArgs(action) {
+  var until = new Date();
+  if (action === 1) return {action: 'settle'};
+  if (action === 5) return {action: 'unsettle'};
+  if (action === 6) return {action: 'unsnooze'};
+  // T3 keeps a thread snoozed until the user wakes it when no time is given.
+  if (action === 10) return {action: 'snooze'};
+  if (action < 2 || action > 4) return null;
+  if (action === 4) { until.setDate(until.getDate() + 1); until.setHours(9, 0, 0, 0); }
+  else until.setTime(until.getTime() + (action === 2 ? 1 : 3) * 3600000);
+  return {action: 'snooze', snoozedUntil: until.toISOString()};
+}
+// Acts on the threads listed under the folder in the current category, as in T3.
+// Settling is limited to finished threads so one press never closes active work.
+Controller.prototype.organizeFolder = function (folder, action, callback, generation, options) {
+  var self = this, category = options.Category === undefined ? self.category : options.Category, args = organizeArgs(action);
+  if (self.client.access === 'read-only') return callback(api.problem(i18n.t('rights_readonly'), 'capability_denied'));
+  if (!args || category === 3 || (action === 1 && category !== 0) || action === 5) return callback(api.problem(i18n.t('unknown_action'), 'input'));
+  var targets = folder.members.filter(function (row) { return !row.offline && matchesCategory(row, category); });
+  function next(index) {
+    if (index >= targets.length) return finish();
+    var copy = {}; Object.keys(args).forEach(function (key) { copy[key] = args[key]; });
+    self.client.tool('t3_thread_organize', self.target(targets[index], copy), function (error) {
+      if (error) return finish(error);
+      next(index + 1);
+    });
+  }
+  function finish(error) {
+    // Some threads may already have changed. The next list must not show the old state.
+    if (error) { self.snapshot = null; return callback(error); }
+    if (generation !== undefined && generation !== self.generation) { self.snapshot = null; return; }
+    self.list(options.Offset || 0, true, callback, generation, {limit: options.Limit, anchor: folder.route, relative: options.Index});
+  }
+  next(0);
+};
+Controller.prototype.file = function (row, message, callback, generation) {
+  var self = this, choice = message.Choice, group = null;
+  if (self.client.access === 'read-only') return callback(api.problem(i18n.t('rights_readonly'), 'capability_denied'));
+  if (choice === 'new') {
+    group = folders.create(message.Message, self.folders);
+    if (!group) return callback(api.problem(i18n.t('folder_name'), 'input'));
+  } else if (choice !== 'remove') {
+    if (!self.folders[choice]) return callback(api.problem(i18n.t('stale_list'), 'stale'));
+    group = self.folders[choice].group;
+  }
+  folders.move(self.client, row, group, function (error) {
+    self.revise();
+    if (error) return callback(error);
+    if (generation !== undefined && generation !== self.generation) return;
+    self.list(message.Offset || 0, false, callback, generation, {folder: message.Folder, limit: message.Limit, anchor: row.route, relative: message.Index,
+      notice: group ? i18n.t('folder_moved') + group.name : i18n.t('folder_removed')});
+  });
+};
+// Numeric actions: settle, 1h, 3h, tomorrow, unsettle, unsnooze, local mark-unread, follow, unfollow, snooze without end.
 Controller.prototype.organize = function (row, action, callback, generation, options) {
   var self = this;
   if (action === 8 || action === 9) {
@@ -205,34 +295,26 @@ Controller.prototype.organize = function (row, action, callback, generation, opt
     } catch (_) { return callback(api.problem(i18n.t('creation_storage'), 'storage')); }
     options = options || {};
     return self.list(options.Offset || 0, false, callback, generation,
-      {limit: options.Limit, anchor: row.route, relative: options.Index});
+      {folder: options.Folder, limit: options.Limit, anchor: row.route, relative: options.Index});
   }
   if (action === 7) {
     delete self.readState[row.route]; delete self.receipts[row.route];
     self.storage.setItem('t3.read-state', JSON.stringify(self.readState));
     row.unread = self.isUnread(row);
-    self.revision = sha256(String(Date.now()) + ':' + Math.random()).slice(0, 16);
+    self.revise();
     options = options || {};
     return self.list(options.Offset || 0, false, callback, generation,
-      {limit: options.Limit, anchor: row.route, relative: options.Index});
+      {folder: options.Folder, limit: options.Limit, anchor: row.route, relative: options.Index});
   }
   if (self.client.access === 'read-only') return callback(api.problem(i18n.t('rights_readonly'), 'capability_denied'));
-  var args = {}, until = new Date();
-  if (action === 1) args.action = 'settle';
-  else if (action >= 2 && action <= 4) {
-    args.action = 'snooze';
-    if (action === 4) { until.setDate(until.getDate() + 1); until.setHours(9, 0, 0, 0); }
-    else until.setTime(until.getTime() + (action === 2 ? 1 : 3) * 3600000);
-    args.snoozedUntil = until.toISOString();
-  } else if (action === 5) args.action = 'unsettle';
-  else if (action === 6) args.action = 'unsnooze';
-  else return callback(api.problem(i18n.t('unknown_action'), 'input'));
+  var args = organizeArgs(action);
+  if (!args) return callback(api.problem(i18n.t('unknown_action'), 'input'));
   self.client.tool('t3_thread_organize', self.target(row, args), function (error) {
     if (error) return callback(error);
     if (generation !== undefined && generation !== self.generation) return;
     options = options || {};
     self.list(options.Offset || 0, true, callback, generation,
-      {limit: options.Limit, anchor: row.route, relative: options.Index});
+      {folder: options.Folder, limit: options.Limit, anchor: row.route, relative: options.Index});
   });
 };
 Controller.prototype.load = function (row, callback, generation) {
@@ -246,7 +328,7 @@ Controller.prototype.load = function (row, callback, generation) {
     self.client.tool('t3_thread_read', self.target(row, args), function (error, result) {
       if (error) return callback(error);
       if (cancelled()) return;
-      doc.status = result.thread.status;
+      doc.status = result.thread.status; doc.question = (result.thread.pendingQuestionRequestIds || []).length > 0;
       if (result.thread.latestRunId !== undefined) doc.runId = result.thread.latestRunId;
       if (result.thread.itemCount !== undefined) doc.itemCount = result.thread.itemCount;
       var items = result.items || [], index = 0;
@@ -298,8 +380,8 @@ Controller.prototype.read = function (row, offset, refresh, callback, generation
     var index = offset < 0 ? doc.latestStart : Math.max(0, Math.min(offset, doc.pages.length - 1)), page = doc.pages[index];
     var receipt = sha256(row.route + ':' + (++self.receiptSerial) + ':' + doc.runId).slice(0, 16);
     self.receipts[row.route] = {token: receipt, runId: doc.runId, itemCount: doc.itemCount, status: !doc.stale && page.agent && index >= doc.latestStart ? doc.status : null};
-    var flags = (self.client.access === 'read-only' ? 1 : 0) | (self.pending && self.pending.route === row.route ? 2 : 0);
-    callback(null, [{Kind: protocol.kind.READ, Message: receipt, Action: flags, Route: row.route, Title: text.clip(page.title, 78), Text: page.text, Offset: index, Total: doc.pages.length, HasMore: index + 1 < doc.pages.length ? 1 : 0, Notice: stateLabel(doc.status, self.isUnread(row))}]);
+    var flags = (self.client.access === 'read-only' ? 1 : 0) | (self.pending && self.pending.route === row.route ? 2 : 0) | (doc.question ? 4 : 0);
+    callback(null, [{Kind: protocol.kind.READ, Message: receipt, Action: flags, Flags: rowFlags(row), Route: row.route, Title: text.clip(page.title, 78), Text: page.text, Offset: index, Total: doc.pages.length, HasMore: index + 1 < doc.pages.length ? 1 : 0, Notice: stateLabel(doc.status, self.isUnread(row))}]);
   }
   if (!refresh && self.documents[row.route]) ready(null, self.documents[row.route]); else self.load(row, ready, generation);
 };

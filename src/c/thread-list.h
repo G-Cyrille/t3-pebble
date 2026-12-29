@@ -1,9 +1,13 @@
 #pragma once
 #include <stdbool.h>
+#include <stdint.h>
 #define PAGE_SIZE 6
 #define LIST_CAPACITY 60
+#define ROW_FOLDER 1
+#define ROW_SETTLED 2
+#define ROW_SNOOZED 4
 
-typedef struct { char route[17]; char title[256]; char subtitle[84]; bool ready; } Row;
+typedef struct { char route[17]; char title[256]; char subtitle[84]; bool ready; uint8_t flags, color; } Row;
 typedef enum { LIST_REPLACE, LIST_APPEND, LIST_PREPEND } ListMode;
 typedef struct {
   Row rows[LIST_CAPACITY], staging[LIST_CAPACITY];

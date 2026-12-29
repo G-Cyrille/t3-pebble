@@ -37,13 +37,21 @@ async function main() {
     const controller = new Controller({client, storage: {getItem: key => values.get(key) || null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key)}, send() {}});
     for (const [category, label] of ['Done', 'Working', 'Snoozed', 'Settled'].entries()) {
       controller.category = category;
-      const messages = await new Promise((resolve, reject) => controller.list(0, true, (e, v) => e ? reject(e) : resolve(v), controller.generation));
+      const messages = await new Promise((resolve, reject) => controller.list(0, category === 0, (e, v) => e ? reject(e) : resolve(v), controller.generation));
       assert.equal(messages[0].Kind, 1);
       for (const env of [{label: here.label, status: 'reachable'}, ...peers.links]) {
         if (env.status === 'reachable') assert.ok(!messages[0].Notice.includes(env.label + ' offline'), env.label + ': snapshot incomplet');
       }
       console.log('Snapshot : ' + controller.snapshot.length + ' threads.');
-      assert.ok(controller.rows.every(row => category === 3 ? row.settled : category === 2 ? !row.settled && row.snoozed : !row.settled && !row.snoozed));
+      // A folder row stands for its threads of this category.
+      const threads = [...new Set(controller.rows.flatMap(row => row.folder ? row.visible : [row]))];
+      assert.ok(threads.every(row => category === 3 ? row.settled : category === 2 ? !row.settled && row.snoozed : !row.settled && !row.snoozed));
+      for (const entry of controller.rows.filter(row => row.folder)) {
+        const contents = await new Promise((resolve, reject) => controller.list(0, false, (e, v) => e ? reject(e) : resolve(v), controller.generation, {folder: entry.route}));
+        assert.equal(contents[0].Folder, entry.route);
+        assert.equal(contents[0].Total, entry.folder.members.length);
+      }
+      console.log(threads.length + ' threads sur ' + messages[0].Total + ' lignes, dossiers ouverts sans erreur.');
       console.log('Catégorie ' + label + ' sur les machines liées : OK.');
     }
     for (const environment of [{environmentId: here.environmentId, label: here.label, status: 'reachable'}, ...peers.links]) {

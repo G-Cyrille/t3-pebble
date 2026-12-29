@@ -4,6 +4,10 @@ Use a plugin-compatible watchface to see how many threads need you, work in prog
 
 Browse Ended, Working, Snoozed and Settled threads across your linked machines. Hold Up to change category. Titles use two lines and more threads load automatically as you scroll.
 
+T3 thread groups appear as folders, across projects and machines. Open one, move a thread, create a group by dictation or start a thread inside it. Turn on Thread groups in T3 Settings → Labs.
+
+Answer an agent's questions: pick options or dictate, then review before sending.
+
 Select opens a thread. Select again opens saved replies, starting with a three-line summary. Scroll up for Refresh all, Settle, Snooze and Mark unread. Replies are shown as drafts before sending. System dictation is available when supported by your phone app and speech service.
 
 Create a new thread from the Select-button menu: choose a machine and project, dictate your request, review and confirm. T3 uses the project defaults within your watch permissions. Interrupted creation can be resumed with the same request ID. Writing access and working system dictation are required.

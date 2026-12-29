@@ -13,10 +13,19 @@ const threads = [
   {environmentId: 'home', threadId: 'tests', title: 'Check workflow tests and transitions between steps', status: 'running'},
   {environmentId: 'home', threadId: 'later', title: 'Continue the invitation update tomorrow', status: 'completed', snoozed: true},
   {environmentId: 'home', threadId: 'old', title: 'Review the website before the meeting', status: 'completed', settled: true}
-].map(t => ({updatedAt: '2026-11-07T12:00:00Z', settled: false, snoozed: false, ...t}));
+].map(t => ({projectId: 'project-0', updatedAt: '2026-11-07T12:00:00Z', settled: false, snoozed: false, ...t}));
 for (let i = 0; i < 85; i++) threads.push({environmentId: i % 3 ? 'home' : 'laptop', threadId: 'many-' + i,
   title: 'Thread ' + String(i).padStart(2, '0') + ': a long title to check scrolling through the list',
   status: 'completed', settled: false, snoozed: false, updatedAt: new Date(Date.UTC(2026, 10, 6, 12, 0, -i)).toISOString()});
+const release = {id: 'release', name: 'Autumn release', icon: {kind: 'lucide', name: 'rocket', color: 'orange'}};
+const site = {id: 'site', name: 'Website', icon: {kind: 'lucide', name: 'globe', color: 'blue'}};
+for (const id of ['login', 'tests', 'page', 'later']) threads.find(t => t.threadId === id).group = release;
+for (const id of ['many-1', 'many-2', 'many-3', 'old']) threads.find(t => t.threadId === id).group = site;
+const questions = [
+  {id: 'rollout', header: 'Rollout', question: 'Who should get the new sign-in first?', options: [{label: 'Everyone', description: 'Publish to all users now'}, {label: 'Beta testers', description: 'Wait two days before everyone'}]},
+  {id: 'checks', header: 'Checks', question: 'Which checks should run before publishing?', multiSelect: true, options: [{label: 'Android', description: 'Emulator suite'}, {label: 'Browser', description: 'Desktop suite'}]}
+];
+let questionPending = true;
 threads.forEach(t => {t.latestRunId = 'run:' + t.threadId; t.itemCount = 2;});
 let delay = Number(process.env.FIXTURE_DELAY || 0);
 const server = http.createServer((req, res) => {
@@ -64,7 +73,7 @@ const server = http.createServer((req, res) => {
       if (!launches.has(args.clientRequestId)) {
         const threadId='created-'+launches.size;
         launches.set(args.clientRequestId,{threadId,status:'running',projectId:args.projectId});
-        threads.push({environmentId:args.environmentId,threadId,title:args.title,status:'running',settled:false,snoozed:false,updatedAt:new Date().toISOString(),latestRunId:'new-run',itemCount:2,fixtureMessage:args.message});
+        threads.push({environmentId:args.environmentId,projectId:args.projectId,threadId,title:args.title,status:'running',settled:false,snoozed:false,updatedAt:new Date().toISOString(),latestRunId:'new-run',itemCount:2,fixtureMessage:args.message});
         fs.writeFileSync(path.join(__dirname,'../artifacts/fixture-launches.json'),JSON.stringify({count:launches.size,requests:[...launches.keys()],last:args}));
       }
       result=launches.get(args.clientRequestId);
@@ -79,12 +88,30 @@ const server = http.createServer((req, res) => {
     }
     else if (name === 't3_thread_organize') {
       const thread = threads.find(t => t.environmentId === args.environmentId && t.threadId === args.threadId);
-      if (!thread || !['settle', 'unsettle', 'snooze', 'unsnooze'].includes(args.action) || (args.action === 'snooze' && !args.snoozedUntil))
+      if (!thread || !['settle', 'unsettle', 'snooze', 'unsnooze'].includes(args.action) || !args.action)
         return respond({jsonrpc: '2.0', id: input.id, error: {code: -32602, message: 'Invalid organization target'}});
       if (args.action === 'settle' || args.action === 'unsettle') thread.settled = args.action === 'settle';
       else {thread.snoozed = args.action === 'snooze'; thread.snoozedUntil = args.snoozedUntil || null;}
       fs.appendFileSync(path.join(__dirname, '../artifacts/fixture-organize.jsonl'), JSON.stringify(args) + '\n');
       result = {sequence: 1};
+    }
+    else if (name === 't3_thread_group') {
+      const thread = threads.find(t => t.environmentId === args.environmentId && t.threadId === args.threadId);
+      if (!thread || (args.action === 'group' && thread.group && thread.group.id !== args.group.id)) return respond({jsonrpc:'2.0',id:input.id,result:{isError:true,structuredContent:{code:'invalid_request'}}});
+      if (args.action === 'group') thread.group = args.group; else delete thread.group;
+      fs.appendFileSync(path.join(__dirname, '../artifacts/fixture-groups.jsonl'), JSON.stringify(args) + '\n');
+      result = {sequence: 1};
+    }
+    else if (name === 't3_pending_request') {
+      const pending = questionPending && args.threadId === 'login';
+      if (args.action === 'list') result = {requestIds: pending ? ['request'] : []};
+      else if (!pending) return respond({jsonrpc:'2.0',id:input.id,result:{isError:true,structuredContent:{code:'invalid_request'}}});
+      else if (args.action === 'read') result = {requestId: 'request', questions};
+      else {
+        questionPending = false; threads.find(t => t.threadId === 'login').status = 'running';
+        fs.writeFileSync(path.join(__dirname, '../artifacts/fixture-answers.json'), JSON.stringify(args.answers));
+        result = {sequence: 1};
+      }
     }
     else if (name === 't3_thread_read') {
       const current = threads.find(t => t.threadId === args.threadId && t.environmentId === args.environmentId);
@@ -94,7 +121,7 @@ const server = http.createServer((req, res) => {
       ];
       if (sent) items.push({itemId: 'summary', position: 2, createdBy: 'agent', text: 'Sign-in fixed.\nAll tests pass.\nReady for review.'});
       const cursor = args.afterPosition === undefined ? -1 : args.afterPosition;
-      result = {thread: {status: sent ? 'completed' : current.status, latestRunId: current.latestRunId, itemCount: items.length}, items: items.filter(item => item.position > cursor), hasMore: false, nextPosition: null};
+      result = {thread: {status: sent ? 'completed' : current.status, latestRunId: current.latestRunId, itemCount: items.length, ...(questionPending && current.threadId === 'login' ? {pendingQuestionRequestIds: ['request']} : {})}, items: items.filter(item => item.position > cursor), hasMore: false, nextPosition: null};
     } else if (name === 't3_thread_send') {
       if (!received.has(args.clientRequestId)) {sent++;received.set(args.clientRequestId, args.message);fs.writeFileSync(path.join(__dirname, '../artifacts/fixture-sends.json'), JSON.stringify({sent, messages: [...received.values()]}));}
       result = {delivery: 'started', messageId: 'm1'};

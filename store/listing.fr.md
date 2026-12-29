@@ -4,6 +4,10 @@ Lis les threads T3 Code et réponds depuis une Pebble Time 2. Quatre catégories
 
 Avec l’app mobile Pebble 2.0.0 ou plus, affiche sur un cadran compatible les demandes de réponse, les travaux en cours, les échecs des dernières 24 h et l’attente la plus ancienne (estimation). Dans un thread, Centre → Haut → Suivre au cadran affiche son projet, son état et ses horaires. Le suivi fonctionne aussi en lecture seule.
 
+Les groupes T3 apparaissent comme des dossiers, tous projets et machines confondus. Ouvre un dossier, range un thread, crée un dossier à la voix ou lance un thread dedans. Active « Thread groups » dans T3, Settings → Labs.
+
+Réponds aux questions d’un agent : choisis une option ou dicte, puis relis avant l’envoi.
+
 Le bouton central ouvre les réponses prédéfinies, avec le résumé en trois lignes sélectionné. Remonte pour accéder aux actions. Chaque réponse passe par un brouillon avant envoi. La dictée dépend de l’app Pebble du téléphone et de son service de reconnaissance vocale.
 
 Colle le lien d’appairage T3 dans les réglages pour remplir automatiquement l’adresse et le code, ou saisis-les séparément. Une adresse suffit pour les machines liées dans T3. Le téléphone doit joindre le serveur en HTTPS ou via Tailscale. Aucun relais ni suivi analytique n’est hébergé par le développeur. Demander un résumé envoie une consigne à ton agent et peut consommer des crédits fournisseur.

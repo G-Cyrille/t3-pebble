@@ -27,7 +27,7 @@ The checks parse the companion as ES5 and run Node behavior tests plus C list te
 
 ```sh
 node test/fixture-server.js
-pebble install --emulator emery build/t3-pebble-v1.2.0.pbw
+pebble install --emulator emery build/t3-pebble-v1.3.0.pbw
 python3 scripts/emulator-config.py artifacts/fixture-config.json
 pebble screenshot --emulator emery --no-open artifacts/example.png
 ```
@@ -37,6 +37,12 @@ Keep the fixture server running in a separate terminal. The Python helper needs 
 To switch only the emulator language, pass a JSON file containing `{"preferences":true,"language":"fr"}` to the same helper. Check the original connection still opens without pairing again.
 
 `scripts/live-check.js` is optional and requires explicit `T3_BINARY` and `T3_URL`. It creates temporary read-only authorization, exercises the real API, and revokes the authorization afterward. Do not run it against someone else's server or in CI.
+
+## Groups and questions
+
+`folders.js` turns the T3 groups of a snapshot into folder rows. A folder's route is derived from its group id, never sent to T3. Row flags carry the settled and snoozed state, since an open folder mixes categories. T3 refuses a direct move: ungroup, then group, and restore the previous group if the second call fails. Group a created thread only after its launch is saved. A refused group must never look like a failed launch.
+
+`questions.js` keeps one question set on the phone and sends every answer in a single `respond`. After a lost response, list the pending requests before sending again.
 
 ## Protocol constraints
 

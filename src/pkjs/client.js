@@ -144,7 +144,11 @@ Client.prototype.next = function () {
         text = (result.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join('\n');
         data = result.structuredContent || JSON.parse(text);
       } catch (_) { return finish(problem(i18n.t('response_invalid'), 'protocol')); }
-      if (result.isError) return finish(problem(data.code === 'capability_denied' || /mode.*denied/.test(data.code || '') ? i18n.t('rights_denied') : i18n.t('request_refused'), data.code || 'refused'));
+      if (result.isError) {
+        var refusal = problem(data.code === 'capability_denied' || /mode.*denied/.test(data.code || '') ? i18n.t('rights_denied') : i18n.t('request_refused'), data.code || 'refused');
+        refusal.refused = true; // The tool exists and answered, unlike an unknown tool.
+        return finish(refusal);
+      }
       finish(null, data);
     });
   }

@@ -4,7 +4,7 @@ Read your T3 Code threads and reply from a Pebble Time 2. Buttons, saved replies
 
 ![Thread list](store/screenshots/emery_threads.png)
 
-[Install from the Pebble Appstore](https://apps.repebble.com/f09e2c791fbb4dd6a175e69b) · [Download 1.2.0](https://github.com/G-Cyrille/t3-pebble/releases/tag/v1.2.0)
+[Install from the Pebble Appstore](https://apps.repebble.com/f09e2c791fbb4dd6a175e69b) · [Download 1.3.0](https://github.com/G-Cyrille/t3-pebble/releases/tag/v1.3.0)
 
 English is the default. French is available in the Pebble app settings. [More translations are welcome](TRANSLATING.md).
 
@@ -25,11 +25,13 @@ Read-only is the initial permission. Sending replies, requesting a summary, sett
 | Where | Button | Action |
 | --- | --- | --- |
 | Thread list | Up / Down | Select a thread; more rows load automatically |
-| Thread list | Select | Read the thread |
+| Thread list | Select | Read the thread or open the group |
+| Open group | Back | Return to the category |
 | Any screen | Hold Up | Next category: Ended / Working / Snoozed / Settled |
 | Thread list | Hold Select | Refresh all, new thread, settle, snooze, mark unread |
 | Reader | Up / Down | Scroll; move between message pages at the ends |
 | Reader | Select or hold Select | Actions and saved replies |
+| Question | Select | Choose an answer, then review and send |
 | Reply list | Up | Reach management actions above the first saved reply |
 | Draft | Select | Send the displayed reply |
 | Draft | Back | Cancel or return to the reply list |
@@ -41,6 +43,21 @@ To start a conversation, choose **New thread** in the Select-button management m
 If creation is unconfirmed, open **New thread** again to resume the same draft. The phone persists a request ID and reuses it after restarts. A lost response or repeated confirmation therefore replays the accepted launch. Changing connections while creation is uncertain requires checking T3 first. Forgetting the connection discards its local creation receipt; it does not delete an already-created server thread.
 
 **Done means a completed reply unread on this watch. Finished means read.** This read state is stored by the phone companion and is independent of desktop T3 read state. Mark unread affects the watch only. The Ended category also contains idle, failed, and interrupted threads, with their own status labels.
+
+## Thread groups
+
+Groups made in T3 Code appear as folders, with their T3 color. Turn on **Settings → Labs → Thread groups** in T3 for each machine. Without it, the list stays flat.
+
+![An open group](store/screenshots/emery_group.png)
+
+- **Browse.** A category shows each group once, with its number of threads in that category out of the total. Open it to see all its threads across projects and machines, including snoozed and settled ones. A thread that needs you also stays at the top of Working.
+- **Organize.** Hold Select on a thread, then choose **Group…** to move it, remove it, or dictate the name of a new group. Using the name of an open group joins that group.
+- **Start a thread.** **New thread in group** offers the projects already used there.
+- **Act on a group.** Hold Select on its row to snooze or wake the threads listed under it in that category. **Settle** is offered in Ended and asks for confirmation.
+
+## Agent questions
+
+When an agent asks a question, open the thread, press Select, then **Answer the question**. Pick options or dictate, then review the answers before sending. Approve permission requests on the computer.
 
 ## Watchface plugin
 
@@ -66,7 +83,7 @@ The reader checks for changes about every 20 seconds. It shows a notice; choose 
 - **Android** has been used on physical hardware. Release UI, pairing, pagination, and language changes are also checked in the Time 2 emulator.
 - **iPhone reports are welcome.** Setup and dictation have not been validated on iOS. Please use the [iPhone compatibility issue form](https://github.com/G-Cyrille/t3-pebble/issues/new?template=iphone_compatibility.yml) with your iOS and Pebble app versions. Share both successes and failures.
 - Dictation depends on the phone app, its configured service, and network access. It can be unavailable even when reading works. There is no app-specific speech service.
-- T3 needs OAuth PKCE pairing and `t3_environment_read`, `t3_environment_links`, `t3_thread_list`, `t3_thread_read`, `t3_thread_send`, `t3_thread_organize`, `t3_project_list`, and `t3_thread_launch`. The integration was checked against the 0.1.8 nightly API of 2026-11-07. Nightly APIs can change; older or different versions may require updates.
+- T3 needs OAuth PKCE pairing and `t3_environment_read`, `t3_environment_links`, `t3_thread_list`, `t3_thread_read`, `t3_thread_send`, `t3_thread_organize`, `t3_project_list`, and `t3_thread_launch`. Groups use `t3_thread_group` and questions use `t3_pending_request`. The integration was checked against the 0.1.19 nightly API of 2026-12-28. Nightly APIs can change; older or different versions may require updates.
 - Accented Latin text is supported by the system fonts. Other scripts need font and layout validation. Existing conversations are never translated.
 
 ## Build and contribute
@@ -77,7 +94,7 @@ Install Node.js 22+, a C compiler for native model tests, Python 3, [Pebble Tool
 npm ci
 npm run check
 npm run release
-pebble install --emulator emery build/t3-pebble-v1.2.0.pbw
+pebble install --emulator emery build/t3-pebble-v1.3.0.pbw
 ```
 
 `pebble build` also regenerates translations and the embedded settings page. Release packaging removes SDK source maps containing local paths. [Development](docs/development.md), [contribution policy](CONTRIBUTING.md), [planned work](TODO.md), and [publication procedure](store/PUBLISHING.md).
@@ -87,6 +104,8 @@ AI-assisted issues and PRs are welcome. Disclose the agents and models used for 
 [Privacy policy](https://g-cyrille.github.io/t3-pebble/privacy.html) · [Security reporting](SECURITY.md) · [Releases](https://github.com/G-Cyrille/t3-pebble/releases)
 
 ## En français
+
+Les groupes T3 apparaissent comme des dossiers (à activer dans T3, Settings → Labs → Thread groups). Centre ouvre un dossier, Retour revient à la liste. Appui long au centre sur un thread puis « Dossier… » pour le ranger, le retirer ou créer un dossier à la voix. Appui long sur un dossier pour y créer un thread ou agir sur les threads listés. Quand un agent pose une question, ouvre le thread, appuie au centre puis choisis « Répondre à la question ».
 
 Dans les réglages d’un cadran compatible, choisis T3 → summary pour les compteurs ou T3 → followed pour un thread (app mobile Pebble 2.0.0 minimum). Dans le thread, appuie sur Centre → Haut → Suivre au cadran. Refais le geste pour arrêter. Les zéros sont masqués par défaut. Le signe ~ indique une estimation, + un total partiel et ? une donnée indisponible.
 
