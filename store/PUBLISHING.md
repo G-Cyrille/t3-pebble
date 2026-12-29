@@ -19,6 +19,6 @@ pebble publish --non-interactive --no-gif-all-platforms \
   --screenshots store/screenshots/emery_threads.png store/screenshots/emery_replies.png
 ```
 
-For an existing app, omit screenshots unless adding new ones. Do not use replace-screenshots casually. The CLI may not expose all listing fields; verify developer, version, platforms, source, screenshots, privacy URL and tutorial URL in the dashboard/API after publication. `store/metadata.json` records the public references.
+For an existing app, omit screenshots unless adding new ones. Do not use replace-screenshots casually. `--description` only applies to a new app. For an existing one, send a form-encoded `PATCH` with `description` to `/api/dashboard/apps/<appStoreId>`, authenticated with Pebble Tool's own account, after checking the live text matches the previous release. The CLI may not expose all listing fields; verify developer, version, platforms, source, screenshots, privacy URL and tutorial URL in the dashboard/API after publication. `store/metadata.json` records the public references.
 
 Download the Appstore PBW and compare runtime ZIP entries with the GitHub release. The store may normalize UUID casing, so compare entries if archive checksums differ. Install that store-served PBW on physical hardware and verify opening, settings, reading and reconnecting. Record untested features honestly in the checklist.
